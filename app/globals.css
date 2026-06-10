@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --forest: #16301f;
+  --cream: #f7f1e3;
+  --amber: #e8983a;
+}
+
+html,
+body {
+  height: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Trail-badge popup styling over MapLibre defaults */
+.maplibregl-popup-content {
+  font-family: var(--font-body), ui-sans-serif, sans-serif;
+  background: var(--cream);
+  color: var(--forest);
+  border: 2px solid var(--forest);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 0 rgba(22, 48, 31, 0.85);
+  padding: 14px 16px;
+  min-width: 220px;
+  max-width: 280px;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--forest) !important;
+}
+
+.maplibregl-popup-close-button {
+  font-size: 18px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  color: var(--forest);
+}
+
+.maplibregl-popup-close-button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.popup-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  margin-bottom: 6px;
+}
+
+.popup-name {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+
+.popup-amenities {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.popup-amenities li::before {
+  content: "✦ ";
+  color: var(--amber);
+}
+
+.popup-directions {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cream);
+  background: var(--forest);
+  padding: 6px 12px;
+  border-radius: 9999px;
+  text-decoration: none;
+  transition: background 150ms ease;
+}
+
+.popup-directions:hover {
+  background: #1e4a2e;
+}
+
+.popup-directions:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* Grain texture for the brand panel */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise {
+  animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}
