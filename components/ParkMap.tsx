@@ -52,6 +52,10 @@ export default function ParkMap() {
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const featuresRef = useRef<ParkFeature[]>([]);
+  const lastFetchRef = useRef<{
+    bbox: [number, number, number, number];
+    broad: boolean;
+  } | null>(null);
   const activeRef = useRef<CategoryId[]>(ALL_CATEGORIES);
 
   const [active, setActive] = useState<CategoryId[]>(ALL_CATEGORIES);
@@ -89,9 +93,31 @@ export default function ParkMap() {
     const map = mapRef.current;
     if (!map) return;
     const b = map.getBounds();
-    const bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]
-      .map((n) => n.toFixed(2))
-      .join(",");
+    // Fetch a padded area so small pans reuse the previous result instead of
+    // hammering Overpass (which rate-limits and starts timing out).
+    const padLat = (b.getNorth() - b.getSouth()) * 0.25;
+    const padLng = (b.getEast() - b.getWest()) * 0.25;
+    const padded: [number, number, number, number] = [
+      b.getSouth() - padLat,
+      b.getWest() - padLng,
+      b.getNorth() + padLat,
+      b.getEast() + padLng,
+    ];
+    // Mirrors the server's wide-view cutoff: crossing it changes which
+    // feature types are queried, so a cached result is no longer valid.
+    const broad = padded[2] - padded[0] > 1.5 || padded[3] - padded[1] > 2.5;
+    const last = lastFetchRef.current;
+    if (
+      last &&
+      last.broad === broad &&
+      b.getSouth() >= last.bbox[0] &&
+      b.getWest() >= last.bbox[1] &&
+      b.getNorth() <= last.bbox[2] &&
+      b.getEast() <= last.bbox[3]
+    ) {
+      return;
+    }
+    const bbox = padded.map((n) => n.toFixed(2)).join(",");
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -103,6 +129,7 @@ export default function ParkMap() {
       });
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data: ParkCollection = await res.json();
+      lastFetchRef.current = { bbox: padded, broad };
       featuresRef.current = data.features;
       applyData();
       setStatus(
@@ -264,7 +291,7 @@ export default function ParkMap() {
     let timer: number | undefined;
     map.on("moveend", () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void fetchParks(), 400);
+      timer = window.setTimeout(() => void fetchParks(), 600);
     });
 
     return () => {

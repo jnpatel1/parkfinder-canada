@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { CategoryId, ParkFeature } from "@/lib/parks";
 
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 
 // Ontario's rough extent; requests outside it are clamped so the public
 // endpoint can't be used to relay arbitrary worldwide Overpass queries.
@@ -88,25 +91,42 @@ export async function GET(request: NextRequest) {
   const broadOnly = north - south > 1.5 || east - west > 2.5;
   const bbox = [south, west, north, east].map((n) => n.toFixed(3)).join(",");
 
-  const upstream = await fetch(OVERPASS_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      // Overpass rejects anonymous default user agents with a 406
-      "User-Agent": "ParkFinderCanada/1.0 (https://parkfinder-canada.vercel.app)",
-    },
-    body: `data=${encodeURIComponent(buildQuery(bbox, broadOnly))}`,
-    next: { revalidate: 3600 },
-  });
+  const query = buildQuery(bbox, broadOnly);
+  let data: { elements?: OverpassElement[] } | null = null;
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          // Overpass rejects anonymous default user agents with a 406
+          "User-Agent":
+            "ParkFinderCanada/1.0 (https://parkfinder-canada.vercel.app)",
+        },
+        body: `data=${encodeURIComponent(query)}`,
+        next: { revalidate: 3600 },
+      });
+      if (!upstream.ok) continue;
+      const json = (await upstream.json()) as {
+        elements?: OverpassElement[];
+        remark?: string;
+      };
+      // Overpass reports timeouts/rate limits as 200s with a remark and a
+      // truncated or empty element list — treat those as failures.
+      if (json.remark && /error|timed out|timeout/i.test(json.remark)) continue;
+      data = json;
+      break;
+    } catch {
+      continue;
+    }
+  }
 
-  if (!upstream.ok) {
+  if (!data) {
     return NextResponse.json(
       { error: "Park data is taking a breather. Try again in a moment." },
       { status: 502 }
     );
   }
-
-  const data = (await upstream.json()) as { elements?: OverpassElement[] };
   const seen = new Set<string>();
   const features: ParkFeature[] = [];
 
